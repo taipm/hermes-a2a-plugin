@@ -20,6 +20,44 @@ logger = logging.getLogger(__name__)
 __all__ = ["register"]
 
 
+# Known misnomers that people sometimes set expecting them to configure outbound
+# auth to peers. They are NOT read by the plugin — outbound tokens live in
+# ~/.hermes/config.yaml under a2a_agents.<peer>.auth.token. Warn loudly if we
+# see one, so the next person debugging a 401 doesn't repeat the same 30-minute
+# mistake.
+_OUTBOUND_TOKEN_MISNOMERS = (
+    "A2A_PEER_OUTBOUND_TOKEN",
+    "A2A_OUTBOUND_TOKEN",
+    "A2A_PEER_TOKEN",
+)
+
+
+def _warn_outbound_misnomer() -> None:
+    """Log a one-time warning if a known outbound-token misnomer is set.
+
+    Cheap guard against the silent-401 footgun: people put
+    ``A2A_PEER_OUTBOUND_TOKEN`` in ``.env`` expecting outbound calls to use it,
+    then wonder why peers keep rejecting them. The plugin never read that
+    variable — outbound tokens come from ``a2a_agents.<peer>.auth.token`` in
+    ``~/.hermes/config.yaml``.
+    """
+    for name in _OUTBOUND_TOKEN_MISNOMERS:
+        if os.getenv(name):
+            logger.warning(
+                "A2A: %s is set but NOT USED. It is not an outbound auth token. "
+                "Outbound peer auth is configured under "
+                "'a2a_agents.<peer>.auth.token' in ~/.hermes/config.yaml. "
+                "Inbound tokens (peers use these to call you) are "
+                "A2A_BEARER_TOKEN / A2A_PEER_TOKENS / A2A_READER_TOKENS.",
+                name,
+            )
+
+
+# Run the guard at import time so the warning surfaces in plugin-load logs
+# even if `register()` is never called (e.g. tools-only import).
+_warn_outbound_misnomer()
+
+
 def check_requirements() -> bool:
     """The inbound adapter is always loadable — stdlib only, no external deps.
 
