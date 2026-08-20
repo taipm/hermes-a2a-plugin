@@ -26,16 +26,20 @@ description: >
 
   Pure stdlib transport (http.server + urllib) — no a2a-sdk dependency required.
 author: Nous Research
-# requires_env / optional_env are surfaced in the `hermes config` UI via the
-# platform-plugin env var injector in hermes_cli/config.py.
+# Inbound auth: peers present these to call this agent.
+# Outbound auth (this agent -> peers) is configured in ~/.hermes/config.yaml
+# under a2a_agents.<peer>.auth.token. There is NO outbound-token env var;
+# A2A_PEER_OUTBOUND_TOKEN / A2A_OUTBOUND_TOKEN / A2A_PEER_TOKEN (common
+# misnomers) are silently ignored. The plugin warns at startup if any of
+# them are set.
 requires_env: []
 optional_env:
   - name: A2A_PEER_TOKENS
-    description: "Per-peer bearer tokens ('alice:tok1,bob:tok2'). Each remote agent gets its own credential; the matched name is the authenticated identity used for rate limiting, trust, and audit."
+    description: "INBOUND — per-peer bearer tokens peers present to call this agent ('alice:tok1,bob:tok2'). Each remote agent gets its own credential; the matched name is the authenticated identity used for rate limiting, trust, and audit. (This is NOT where outbound tokens to peers go — those live in a2a_agents.<peer>.auth.token in ~/.hermes/config.yaml.)"
     prompt: "A2A per-peer tokens (name:token, comma-separated; or empty)"
     password: true
   - name: A2A_BEARER_TOKEN
-    description: "Shared bearer token for inbound A2A calls (identity falls back to caller IP). With no token of any kind => bind to 127.0.0.1 only (no remote access)."
+    description: "INBOUND — shared bearer token peers present to call this agent (identity falls back to caller IP). With no token of any kind => bind to 127.0.0.1 only (no remote access). This is the INBOUND token you publish to peers; outbound tokens to peers go in a2a_agents.<peer>.auth.token in ~/.hermes/config.yaml."
     prompt: "A2A shared bearer token (or empty for localhost-only)"
     password: true
   - name: A2A_HOST

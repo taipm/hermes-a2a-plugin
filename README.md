@@ -80,12 +80,39 @@ via `tasks/get`.
 - Conversations persist to `~/.hermes/a2a_conversations/` — they survive context
   compaction and restarts (`a2a_history` recalls them).
 
+## Token naming — read this first
+
+A2A has **two** unrelated token concepts that look similar but mean different
+things. Mixing them up causes silent 401s on outbound calls (the agent tries
+to authenticate as a peer with a token it actually hands out to *callers*).
+
+| Direction | Where it lives | Purpose |
+|---|---|---|
+| **Inbound** — peers use this to call **me** | `A2A_BEARER_TOKEN`, `A2A_PEER_TOKENS`, `A2A_READER_TOKENS` (env) | Server-side auth on the A2A HTTP listener. |
+| **Outbound** — I use this to call **peers** | `a2a_agents.<peer>.auth.token` in `~/.hermes/config.yaml` | Client-side `Authorization: Bearer …` on outbound JSON-RPC. |
+
+**There is no `A2A_PEER_OUTBOUND_TOKEN` (or any other outbound-token env var).**
+If you set one in your shell or `.env`, the plugin silently ignores it. The
+plugin only reads outbound tokens from `a2a_agents.<peer>.auth.token` in
+`config.yaml`. Common failure mode: a peer URL is configured but `auth.token`
+is missing or empty, so every outbound call goes out with no `Authorization`
+header and gets a 401 from the peer. Check `a2a_list()` — it shows the resolved
+auth for each configured peer.
+
 ## Env vars
+
+### Inbound tokens (server-side — peers present these to call me)
 
 | Var | Default | Meaning |
 |---|---|---|
 | `A2A_PEER_TOKENS` | _(unset)_ | Per-peer credentials `name:token,…` (preferred). |
 | `A2A_BEARER_TOKEN` | _(unset)_ | Shared token; identity falls back to caller IP. |
+| `A2A_READER_TOKENS` | _(unset)_ | Read-only scope — `conversations/*` only, no task execution. (Fork addition.) |
+
+### Inbound server (bind + protocol)
+
+| Var | Default | Meaning |
+|---|---|---|
 | `A2A_HOST` | `127.0.0.1` | Bind host. Only widens with a token set. |
 | `A2A_PORT` | `9900` | Inbound port. |
 | `A2A_AGENT_NAME` | hostname-derived | Name on the Agent Card. |
@@ -97,6 +124,25 @@ via `tasks/get`.
 | `A2A_REPLY_TIMEOUT` | `300` | Seconds to wait for the agent's reply. |
 | `A2A_PUSH_SECRET` | bearer token | HMAC secret for push signing. |
 | `A2A_ADVERTISED_TOOLSETS` | all registered | Restrict skills on the Agent Card. |
+
+### Outbound tokens (client-side — I present these to call peers)
+
+| Where | Format | Meaning |
+|---|---|---|
+| `a2a_agents.<peer>.auth.token` in `~/.hermes/config.yaml` | plain string | Bearer token for outbound `Authorization` header to peer `<peer>`. |
+| `a2a_agents.<peer>.auth.type` | `bearer` | Auth scheme. Only `bearer` is supported today. |
+
+If you want to add a peer, edit `~/.hermes/config.yaml` directly — there is no
+env-var shortcut. Example:
+
+```yaml
+a2a_agents:
+  researcher:
+    url: "http://localhost:9999"
+    auth: { type: bearer, token: "sk-..." }   # <-- outbound token lives here
+    timeout: 120
+    capabilities: [web_search, research]
+```
 
 See `DESIGN.md` for architecture and the requirement-tracing table.
 

@@ -10,6 +10,20 @@ Tổng: **+493 / -23 dòng** trên 4 file, so với baseline upstream `2446c8bb6
 
 ### Added
 
+- **Token-naming clarification** (`README.md`, `.env.example`, `__init__.py`, `plugin.yaml`)
+  - Phân biệt rõ **inbound** vs **outbound** token ngay đầu bảng env vars.
+  - Cảnh báo đóng khung: **không có** biến môi trường nào cho outbound token —
+    chỉ `a2a_agents.<peer>.auth.token` trong `~/.hermes/config.yaml` được đọc.
+  - Tên sai phổ biến `A2A_PEER_OUTBOUND_TOKEN` (và các biến họ `A2A_*_OUTBOUND_TOKEN`,
+    `A2A_PEER_TOKEN` đơn lẻ) bị plugin **bỏ qua hoàn toàn** — trước đây im lặng,
+    giờ `__init__.py` phát `logger.warning` ngay khi load nếu thấy đặt, trỏ
+    thẳng tới config.yaml để người dùng sửa.
+  - `plugin.yaml → optional_env` đã thêm chú thích INBOUND rõ ràng cho
+    `A2A_PEER_TOKENS` và `A2A_BEARER_TOKEN`.
+  - **Tương thích ngược:** không đổi tên biến nào, không đổi hành vi đọc —
+    chỉ thêm cảnh báo và làm rõ tài liệu. Triển khai hiện tại (kể cả mấy bản
+    có `A2A_PEER_OUTBOUND_TOKEN` dead-key trong `.env`) chạy đúng như cũ.
+
 - **Reader scope — credential chỉ-đọc** (`security.py`)
   - `A2A_READER_TOKENS` dạng `"watch:tok1,ops:tok2"` → identity `reader:<tên>`.
   - Reader token khớp **trước** peer token, nên một token lỡ cấu hình ở cả hai
